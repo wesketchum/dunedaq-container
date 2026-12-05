@@ -1,0 +1,36 @@
+# Config for the job service (mcp-jobd, stack pack dunedaq) for this container stack.
+# setup.sh copies this to mcp-jobd.conf (gitignored) and fills in WORK and STACK_CMD.
+# Register with an MCP client as
+#   <mcp-jobd checkout>/bin/mcp-jobd --conf <this checkout>/mcp-jobd.conf mcp     (server dunedaq-jobd)
+
+STACK=dunedaq
+RUNNER=podman
+CONTAINER=dunedaq-app
+# Host command that manages the container stack; quoted in hints and instructions.
+STACK_CMD=/path/to/dunedaq-container/bin/daq-stack
+
+# The container mounts WORK at ENV_WORK. State goes to WORK/.mcp-jobd (not .daq-jobs).
+WORK=/path/to/dunedaq-container/work
+ENV_WORK=/work
+
+# The Mac VM is too small to share with an integtest: it takes both slots.
+MAX_SLOTS=2
+EXCLUSIVE=all
+
+# Jobs in the container are not login shells. The login profile holds the Rosetta/spack
+# workaround (work/.bash_profile, from dunedaq-container's templates/bash_profile):
+# spackroot, the dbt-create wrapper and _dbt_export_spack_fns.
+PROFILE=source /etc/profile; source ~/.bash_profile
+SETUP_AREA=cd {work}/{area} && spackroot && source ./env.sh && _dbt_export_spack_fns
+
+# Git steps run on the Mac with your git and keys, so work clones get an ssh origin you can
+# push from. dbtx-create-workarea-from-recipe.py runs in the container, with its keys.
+GIT_URL=git@github.com:DUNE-DAQ/{repo}.git
+RECIPE_SSH_REPOS=1
+
+# drunc's ssh process manager connects to the container's own hostname (loopback sshd, port
+# 2222, routed by work/.ssh/config).
+SELF_SSH_HOST=dunedaq-app
+
+# The native hosts, for `mcp-jobd top` (a path relative to this file).
+PEERS=mcp-jobd.peers

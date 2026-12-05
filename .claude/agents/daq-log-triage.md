@@ -9,11 +9,11 @@ You diagnose one failed DUNE DAQ job. **You are read-only.** Never edit files, a
 
 ## Input
 
-- job log path (`work/.daq-jobs/<id>/log`)
+- job log path (`work/.mcp-jobd/<id>/log` from the job service; `work/.daq-jobs/<id>/log` for jobs run by the older daq-jobd)
 - step type (`create`, `clone`, `build`, `unittest`, `lint`, `integtest`, `exec`, ...)
 - the work area's host path (`/Users/wketchum/dunedaq-container/work/<area>`)
 
-Logs contain ANSI colour codes. Strip them when grepping: `sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g'`. The first ~100 lines of every job log are env setup (`spack load`, `Added ... -> PATH`). They are not the failure unless the job died there (`daq-exec: environment setup failed`).
+Logs contain ANSI colour codes. Strip them when grepping: `sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g'`. The first ~100 lines of every job log are env setup (`spack load`, `Added ... -> PATH`); in a job-service log the job's own output starts after the line `MCPJOBD-BEGIN`, and lines starting `MCPJOBD ` are the service's markers. They are not the failure unless the job died there (`daq-exec: environment setup failed`).
 
 ## Where to look
 
@@ -27,7 +27,7 @@ Logs contain ANSI colour codes. Strip them when grepping: `sed $'s/\x1b\\[[0-9;]
 
 | class | signature |
 |---|---|
-| `env-setup` | `daq-exec: environment setup failed`, `SPACK_ROOT must point to spack's prefix`, spack load errors |
+| `env-setup` | `mcp-jobd: environment setup failed` (older logs: `daq-exec: environment setup failed`), `SPACK_ROOT must point to spack's prefix`, spack load errors |
 | `cvmfs-io` | `Input/output error` or `Transport endpoint is not connected` on a `/cvmfs/...` path |
 | `clone` | `Permission denied (publickey)`, `Remote branch ... not found`, `Repository not found` |
 | `cmake-config` | `CMake Error`, `Could not find a package configuration file provided by "<pkg>"` |

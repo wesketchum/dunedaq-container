@@ -15,9 +15,35 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
 MACHINE="dunedaq"
 COMPOSE="$ROOT/compose.yaml"
+# The job service (mcp-jobd, a separate checkout) and its config for this stack. Both are
+# optional: without them only the older daq-jobd queue is counted.
+MCP_JOBD="${MCP_JOBD:-$HOME/mcp-jobd/bin/mcp-jobd}"
+MCP_JOBD_CONF="$ROOT/mcp-jobd.conf"
 
 machine_running() { podman machine inspect "$MACHINE" --format '{{.State}}' 2>/dev/null | grep -qi running; }
-running() { podman ps --format '{{.Names}}' 2>/dev/null | grep -q "^$1$"; }
+# `podman ps` now and then fails when another process is talking to podman, which would
+# read as "container down": ask up to three times.
+running() {
+  local i
+  for i in 1 2 3; do
+    [ "$(podman inspect --format '{{.State.Running}}' "$1" 2>/dev/null)" = true ] && return 0
+    sleep 1
+  done
+  return 1
+}
+# Queued or running work in both queues: mcp-jobd (the job service) and the older daq-jobd /
+# daq-job. Prints the total. A queue that cannot be asked counts as busy, so that
+# restart-if-idle errs on the side of not killing jobs.
+active_jobs() {
+  local old new=0
+  old=$("$HERE/daq-job" active 2>/dev/null) || true   # exits 1 when it prints 0
+  if [ -x "$MCP_JOBD" ] && [ -f "$MCP_JOBD_CONF" ]; then
+    new=$("$MCP_JOBD" --conf "$MCP_JOBD_CONF" active 2>/dev/null) || new=1
+  fi
+  case "$old" in ''|*[!0-9]*) echo 1; return ;; esac
+  case "$new" in ''|*[!0-9]*) echo 1; return ;; esac
+  echo $((old + new))
+}
 cvmfs_ok() {
   # A real read, not `test -d` (the compose healthcheck is a false positive).
   podman exec dunedaq-app sh -c 'ls /cvmfs/dunedaq.opensciencegrid.org/setup_dunedaq.sh && ls /cvmfs/dunedaq-development.opensciencegrid.org/nightly' >/dev/null 2>&1
@@ -42,7 +68,7 @@ status() {
   done
   if running dunedaq-app && cvmfs_ok; then echo "cvmfs:     readable"; else echo "cvmfs:     NOT readable"; ok=1; fi
   if running dunedaq-app && sshd_ok; then echo "sshd:      ok (loopback, port 2222)"; else echo "sshd:      NOT reachable (integtests will fail; see work/.ssh/sshd/sshd.log)"; ok=1; fi
-  echo "jobs:      $("$HERE/daq-job" active) active"
+  echo "jobs:      $(active_jobs) active"
   return $ok
 }
 
@@ -76,9 +102,12 @@ interactive_shells() {
 }
 
 restart_if_idle() {
-  local n s; n=$("$HERE/daq-job" active) || true
+  local n s; n=$(active_jobs)
   if [ "${n:-0}" -gt 0 ]; then
     echo "Refusing to restart: $n job(s) active (restart would kill them)."
+    if [ -x "$MCP_JOBD" ] && [ -f "$MCP_JOBD_CONF" ]; then
+      echo "See: $MCP_JOBD --conf $MCP_JOBD_CONF top --once"
+    fi
     "$HERE/daq-job" list
     return 5
   fi

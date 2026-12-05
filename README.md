@@ -6,7 +6,7 @@ Containerized DUNE DAQ development environment for macOS, using Podman.
 - **DUNE DAQ** runs in `ghcr.io/dune-daq/alma9-spack:latest`, with `/cvmfs` mounted read-only from the sidecar
 - Orchestrated with `podman-compose`
 - Your work directory, shell history, and user identity persist across container restarts
-- AI agents build and test through the **daq-jobd** MCP tools: in this container, or natively on daq.fnal.gov for big integration tests (see [Agent-driven workflow](#agent-driven-workflow-claude-code-codex))
+- AI agents build and test through the job service's MCP tools (`daq_*`): in this container, or natively on daq.fnal.gov for big integration tests (see [Agent-driven workflow](#agent-driven-workflow-claude-code-codex))
 
 ## Prerequisites
 
@@ -86,7 +86,9 @@ Then `./shell.sh` as usual. The containers have `restart: unless-stopped`, so if
 
 ## Agent-driven workflow (Claude Code, Codex)
 
-Agents build and test through **daq-jobd**, a job service that runs inside the container and offers MCP tools: `daq_submit`, `daq_result`, `daq_log`, `daq_list`, `daq_cancel`, `daq_areas`, `daq_releases` and `daq_status`. A request is a list of steps (create a work area, clone, build, unit tests, lint, integration tests, ...). It runs in the background, under shared limits: one job per area, two in total, integtests alone. Design, tools and limits are in [`jobd/README.md`](jobd/README.md).
+Agents build and test through a job service that offers MCP tools: `daq_submit`, `daq_result`, `daq_log`, `daq_list`, `daq_cancel`, `daq_areas`, `daq_releases` and `daq_status`. A request is a list of steps (create a work area, clone, build, unit tests, lint, integration tests, ...). It runs in the background, under shared limits: one job per area, two in total, integtests alone.
+
+The service is [`mcp-jobd`](https://github.com/wesketchum/mcp-jobd) with its `dunedaq` stack pack: a separate checkout (default `~/mcp-jobd`) that runs on the host and starts each job in the container. Its settings for this stack are `mcp-jobd.conf`, which `setup.sh` writes from `mcp-jobd.conf.example`; state and logs are in `work/.mcp-jobd/`. It replaced **daq-jobd** (`jobd/`, `bin/daq-jobd`), the earlier service that ran inside the container. daq-jobd is still here and still works on its own, with its own queue in `work/.daq-jobs/`; `bin/daq-stack` counts the jobs of both before it restarts anything. Its design notes are in [`jobd/README.md`](jobd/README.md).
 
 The `dunedaq` plugin registers the server and the client skill:
 - **Claude Code:** install the [dunedaq-ai-tools](https://github.com/wesketchum/dunedaq-ai-tools) plugin.
@@ -94,31 +96,32 @@ The `dunedaq` plugin registers the server and the client skill:
   /plugin marketplace add wesketchum/dunedaq-ai-tools
   /plugin install dunedaq@dunedaq-ai-tools
   ```
-  `/mcp` should then list `plugin:dunedaq:daq-jobd`.
+  `/mcp` should then list `plugin:dunedaq:dunedaq-jobd`.
 - **Codex:** ai_tools' `scripts/install-codex.sh --apply` registers the same server.
 
-From any session (e.g. one working in `~/dunedaq/all_repos`), ask it to build or test something, or use `/dunedaq:dunedaq-env-client`. Agents edit code directly in `work/<area>/sourcecode/` on the host. With no broker in between, they also keep the stack healthy themselves (`bin/daq-stack ensure`, `restart-if-idle`), as the skill describes. To watch what they are running, here and on daq.fnal.gov, use `bin/daq-jobd top`. Nothing is pushed from the container: pushes to GitHub are blocked there, and publishing is left to you.
+From any session (e.g. one working in `~/dunedaq/all_repos`), ask it to build or test something, or use `/dunedaq:dunedaq-env-client`. Agents edit code directly in `work/<area>/sourcecode/` on the host. With no broker in between, they also keep the stack healthy themselves (`bin/daq-stack ensure`, `restart-if-idle`), as the skill describes. To watch what they are running, here and on the Fermilab hosts (`mcp-jobd.peers`), use `~/mcp-jobd/bin/mcp-jobd --conf mcp-jobd.conf top`. Nothing is pushed from the container: pushes to GitHub are blocked there, and publishing is left to you.
 
 ### On daq.fnal.gov (big integration tests)
 
-The same service runs natively on daq.fnal.gov (Alma 9, 128 CPUs), registered as `daq-jobd-fnal`. It's the place for integration tests that need 30 CPUs.
+The same service runs natively on daq.fnal.gov (Alma 9, 128 CPUs), registered as `dunedaq-jobd-fnal`. It's the place for integration tests that need 30 CPUs.
 - Code travels by git. `bin/daq-jobd remote-add <area>` adds a `daqfnal` remote to each repo in a work area. Push a branch to it, then request `clone` or `checkout` of that branch or commit.
 - The host keeps an hourly mirror of the DUNE-DAQ repos.
 - Connecting needs a valid Kerberos ticket.
 
-dunebuild03.fnal.gov works the same way (`daq-jobd-dunebuild03`, 24 CPUs). More people can log in there, and its settings work for any user as they are.
+dunebuild03.fnal.gov works the same way (`dunedaq-jobd-build`, 24 CPUs). More people can log in there, and its settings work for any user as they are.
 
-Layout and setup are in [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov).
+On each host the service is a checkout of `mcp-jobd` and one config file made from its `examples/dunedaq/`. The mirror script and `remote-add` are still the ones here; their layout is in [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov).
 
 | Piece | Purpose |
 |---|---|
 | `AGENTS.md` | Instructions for AI agents working in this repo (`CLAUDE.md` just imports it) |
-| `jobd/daq_jobd.py` | The daq-jobd service (MCP server and request runner) |
-| `bin/daq-jobd` | Starts it: `mcp` (container), `--conf <file> mcp` (native host), `wait <id>`, `remote-add`; `top` monitors both instances (`jobd/monitor.py`) |
+| `mcp-jobd.conf.example`, `mcp-jobd.peers` | Settings of the job service (`mcp-jobd`) for this stack, and the Fermilab services its `top` also shows |
+| `jobd/daq_jobd.py` | The earlier daq-jobd service (MCP server and request runner), kept working |
+| `bin/daq-jobd` | Starts daq-jobd: `mcp` (container), `--conf <file> mcp` (native host), `wait <id>`, `top`. Its `remote-add` is still how a work area gets the git remote of a Fermilab host's mirror |
 | `jobd/update_mirror.sh`, `jobd/native.conf.example`, `jobd/dunebuild03.conf`, `jobd/native_hosts` | Native hosts: hourly repo mirror, host settings, and the list of hosts |
 | `bin/daq-exec` | Run a command in the container with the DAQ env set up correctly (handles the Rosetta `SPACK_ROOT` trap) |
 | `bin/daq-job` | Job queue and locks shared with daq-jobd: one per work area, ≤2 total, integtests exclusive; state and logs in `work/.daq-jobs/` |
-| `bin/daq-stack` | `status` / `ensure` / `restart-if-idle` (refuses if jobs or interactive shells are active) |
+| `bin/daq-stack` | `status` / `ensure` / `restart-if-idle` (refuses if jobs in either queue or interactive shells are active) |
 | `.claude/agents/daq-log-triage.md` | Read-only subagent that diagnoses failed build/test logs |
 | `.claude/skills/dunedaq-env/` | The older broker: a long-lived session (`claude --model sonnet`, then `/dunedaq-env`) that serves `PROTOCOL.md` messages. It still works and shares daq-jobd's queue, but nothing needs it any more |
 
@@ -131,7 +134,7 @@ The official image already ships `openssh-server`, so this is all set up at run 
 - `setup.sh` writes the sshd config, host key, a separate loopback keypair (`id_ed25519_loopback`, added to `authorized_keys`) and a `Host localhost 127.0.0.1 dunedaq-app` block in `work/.ssh/config` that points those names at port 2222. Other hosts (e.g. GitHub) are unaffected.
 - `bin/daq-stack status` checks it end to end (an `ssh dunedaq-app true` inside the container), and `bin/daq-stack ensure` restarts sshd if it has died. Log: `work/.ssh/sshd/sshd.log`. Its warning that "'UsePAM no' is not supported in RHEL" is expected: a non-root sshd can't use PAM.
 
-The bundle script's `ps` (numad check) and `jq` (copying failed-test dirs) aren't in the image. Both are optional and only produce warnings without them. The container doesn't install them at startup. To add them: `podman exec -u root dunedaq-app dnf install -y -q --disablerepo=epel procps-ng jq`. They last until the container is recreated. daq-jobd's integtest step warns when they're missing.
+The bundle script's `ps` (numad check) and `jq` (copying failed-test dirs) aren't in the image. Both are optional and only produce warnings without them. The container doesn't install them at startup. To add them: `podman exec -u root dunedaq-app dnf install -y -q --disablerepo=epel procps-ng jq`. They last until the container is recreated. The job service's integtest step warns when they're missing.
 
 ## Customizing the Podman machine
 

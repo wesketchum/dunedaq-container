@@ -1,0 +1,7 @@
+# DUNE DAQ job services on the Fermilab hosts, shown by `mcp-jobd top` on your own machine
+# (PEERS in mcp-jobd.conf). Keep in step with the dunedaq plugin's dunedaq-jobd-<name> MCP
+# servers. The remote shell expands $USER; a relative path is from the home directory there.
+#
+# NAME    SSH_HOST              LAUNCHER                                          CONF
+fnal      daq.fnal.gov          mcp-jobd/bin/mcp-jobd                             daq-jobd/mcp-jobd.conf
+build     dunebuild03.fnal.gov  /exp/dune/app/users/$USER/mcp-jobd/bin/mcp-jobd   /exp/dune/app/users/$USER/daq-jobd/mcp-jobd.conf
