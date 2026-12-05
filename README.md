@@ -104,20 +104,19 @@ From any session (e.g. one working in `~/dunedaq/all_repos`), ask it to build or
 ### On daq.fnal.gov (big integration tests)
 
 The same service runs natively on daq.fnal.gov (Alma 9, 128 CPUs), registered as `dunedaq-jobd-fnal`. It's the place for integration tests that need 30 CPUs.
-- Code travels by git. `bin/daq-jobd remote-add <area>` adds a `daqfnal` remote to each repo in a work area. Push a branch to it, then request `clone` or `checkout` of that branch or commit.
-- The host keeps an hourly mirror of the DUNE-DAQ repos.
+- Code travels by git. The host clones from GitHub, and its work clones accept `git push` over ssh from your machine: `clone` returns the URL, you add it as the `daqfnal` remote of your own clone, push a branch, and request `checkout` of it. A later push to the checked-out branch updates the files directly.
 - Connecting needs a valid Kerberos ticket.
 
 dunebuild03.fnal.gov works the same way (`dunedaq-jobd-build`, 24 CPUs). More people can log in there, and its settings work for any user as they are.
 
-On each host the service is a checkout of `mcp-jobd` and one config file made from its `examples/dunedaq/`. The mirror script and `remote-add` are still the ones here; their layout is in [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov).
+On each host the service is a checkout of `mcp-jobd` and one config file made from its `examples/dunedaq/`; nothing from this repo is needed there. The hourly mirror (`jobd/update_mirror.sh`) and `bin/daq-jobd remote-add` belong to daq-jobd's way of doing this and are no longer used; [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov) describes them.
 
 | Piece | Purpose |
 |---|---|
 | `AGENTS.md` | Instructions for AI agents working in this repo (`CLAUDE.md` just imports it) |
 | `mcp-jobd.conf.example`, `mcp-jobd.peers` | Settings of the job service (`mcp-jobd`) for this stack, and the Fermilab services its `top` also shows |
 | `jobd/daq_jobd.py` | The earlier daq-jobd service (MCP server and request runner), kept working |
-| `bin/daq-jobd` | Starts daq-jobd: `mcp` (container), `--conf <file> mcp` (native host), `wait <id>`, `top`. Its `remote-add` is still how a work area gets the git remote of a Fermilab host's mirror |
+| `bin/daq-jobd` | Starts daq-jobd: `mcp` (container), `--conf <file> mcp` (native host), `wait <id>`, `top`, `remote-add` (for its mirrors) |
 | `jobd/update_mirror.sh`, `jobd/native.conf.example`, `jobd/dunebuild03.conf`, `jobd/native_hosts` | Native hosts: hourly repo mirror, host settings, and the list of hosts |
 | `bin/daq-exec` | Run a command in the container with the DAQ env set up correctly (handles the Rosetta `SPACK_ROOT` trap) |
 | `bin/daq-job` | Job queue and locks shared with daq-jobd: one per work area, ≤2 total, integtests exclusive; state and logs in `work/.daq-jobs/` |
