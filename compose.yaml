@@ -39,6 +39,10 @@ services:
       CVMFS_REPOSITORIES: dunedaq.opensciencegrid.org,dunedaq-development.opensciencegrid.org
       CVMFS_HTTP_PROXY: DIRECT
       CVMFS_QUOTA_LIMIT: 10000
+      # Resolve IPv4 addresses only. The Podman machine's DNS forwarder does not answer
+      # AAAA queries on some networks (seen at Fermilab, 2026-12-05); CVMFS then stalls on
+      # every file that is not yet cached and the read ends in an Input/output error.
+      CVMFS_IPV4_ONLY: "yes"
       
     healthcheck:
       test: ["CMD", "test", "-d", "/cvmfs/dunedaq.opensciencegrid.org"]
