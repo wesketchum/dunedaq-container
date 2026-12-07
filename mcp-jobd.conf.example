@@ -4,6 +4,8 @@
 #   <mcp-jobd checkout>/bin/mcp-jobd --conf <this checkout>/mcp-jobd.conf mcp     (server dunedaq-jobd)
 
 STACK=dunedaq
+# The pack: the checkout of mcp-jobd-dunedaq (setup.sh fills this in).
+PACK_PATH=/path/to/mcp-jobd-dunedaq/pack
 RUNNER=podman
 CONTAINER=dunedaq-app
 # Host command that manages the container stack; quoted in hints and instructions.
@@ -32,6 +34,6 @@ RECIPE_SSH_REPOS=1
 # 2222, routed by work/.ssh/config).
 SELF_SSH_HOST=dunedaq-app
 
-# The Fermilab hosts' services, for `mcp-jobd top`: listed in the mcp-jobd checkout. Remove the
+# The Fermilab hosts' services, for `mcp-jobd top`: listed in the mcp-jobd-dunedaq checkout. Remove the
 # line if you do not use them.
-PEERS=/path/to/mcp-jobd/conf/dunedaq/peers
+PEERS=/path/to/mcp-jobd-dunedaq/conf/peers
