@@ -89,13 +89,13 @@ Then `./shell.sh` as usual. The containers have `restart: unless-stopped`, so if
 
 Agents build and test through a job service that offers MCP tools: `daq_submit`, `daq_result`, `daq_log`, `daq_list`, `daq_cancel`, `daq_areas`, `daq_releases` and `daq_status`. A request is a list of steps (create a work area, clone, build, unit tests, lint, integration tests, ...). It runs in the background, under shared limits: one job per area, two in total, integration tests alone.
 
-The service is [`mcp-jobd`](https://github.com/wesketchum/mcp-jobd) with its `dunedaq` stack pack: a separate checkout (default `~/mcp-jobd`) that runs on your computer and starts each job in the container. Its settings for this stack are `mcp-jobd.conf`, which `setup.sh` writes from `mcp-jobd.conf.example`; its state and logs are in `work/.mcp-jobd/`. `bin/daq-stack` asks it whether jobs are running before it restarts anything.
+The service is [`mcp-jobd`](https://github.com/wesketchum/mcp-jobd): a separate checkout (default `~/mcp-jobd`) that runs on your computer and starts each job in the container. What teaches it the DAQ software is the stack repository [`mcp-jobd-dunedaq`](https://github.com/wesketchum/mcp-jobd-dunedaq); `setup.sh` expects a checkout of it at `~/mcp-jobd-dunedaq` (or `$MCP_JOBD_DUNEDAQ_DIR`). The service's settings for this container are `mcp-jobd.conf`, which `setup.sh` writes from `mcp-jobd.conf.example`; its state and logs are in `work/.mcp-jobd/`. `bin/daq-stack` asks it whether jobs are running before it restarts anything.
 
-**Documentation is in the `mcp-jobd` repository, under `docs/`:** `local-containers.md` for setting this container up with the job service and using it (including leaving an agent to work unattended), `remote-hosts.md` for the shared Fermilab machines, which need no container at all, and `dunedaq.md` for every step and the `dbt-*` command behind it.
+**Documentation:** in `mcp-jobd`, under `docs/`: `local-containers.md` for setting this container up with the job service and using it (including leaving an agent to work unattended), and `remote-hosts.md` for the shared Fermilab machines, which need no container at all. In `mcp-jobd-dunedaq`: `docs/dunedaq.md`, every step and the `dbt-*` command behind it.
 
 In short, once the stack is up (`bin/daq-stack ensure`):
 
-- **Claude Code:** install the `dunedaq` plugin; `/mcp` should then list `plugin:dunedaq:dunedaq-jobd`.
+- **Claude Code:** install the `dunedaq-jobd` plugin (from `mcp-jobd-dunedaq`); `/mcp` should then list `plugin:dunedaq-jobd:dunedaq-jobd`.
 - **Any other MCP client:** register a server with the command `~/mcp-jobd/bin/mcp-jobd --conf ~/dunedaq-container/mcp-jobd.conf mcp`.
 
 Agents edit code directly in `work/<area>/sourcecode/` on your computer, which is the same directory the container builds from, and they keep the stack healthy themselves with `bin/daq-stack ensure` and `restart-if-idle`. To watch what they run: `~/mcp-jobd/bin/mcp-jobd --conf mcp-jobd.conf top`. Jobs cannot push to GitHub; publishing is left to you.
