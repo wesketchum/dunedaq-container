@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # bin/daq-exec
 # Run a command inside the DUNE DAQ container, non-interactively, with the
-# DUNE DAQ environment correctly set up. This is the single entry point agents
-# use to touch the container.
+# DUNE DAQ environment correctly set up. Handy for one command by hand; builds
+# and tests through an AI tool go through the job service (mcp-jobd) instead.
 #
 # Usage:
 #   bin/daq-exec [--area NAME] [--quiet-env] -- <command string>
@@ -57,7 +57,7 @@ else
 fi
 
 # Env-setup output (very noisy) goes to ENV_OUT; the command's own output is untouched.
-# The command runs in its own process group (setsid) so bin/daq-job can kill the
+# The command runs in its own process group (setsid) so that a caller can kill the
 # whole tree; if DAQ_JOB_PIDFILE (a /work/... path) is set, the group id is written
 # there. The image has no ps/pgrep, so this is the only reliable handle on it.
 exec podman exec -i \

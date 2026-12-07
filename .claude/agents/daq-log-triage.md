@@ -9,7 +9,7 @@ You diagnose one failed DUNE DAQ job. **You are read-only.** Never edit files, a
 
 ## Input
 
-- job log path (`work/.mcp-jobd/<id>/log` from the job service; `work/.daq-jobs/<id>/log` for jobs run by the older daq-jobd)
+- job log path (`work/.mcp-jobd/<id>/log`; jobs run before December 2026 by the earlier daq-jobd are under `work/.daq-jobs/<id>/log`)
 - step type (`create`, `clone`, `build`, `unittest`, `lint`, `integtest`, `exec`, ...)
 - the work area's host path (`/Users/wketchum/dunedaq-container/work/<area>`)
 

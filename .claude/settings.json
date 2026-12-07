@@ -1,7 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(bin/daq-job *)",
       "Bash(bin/daq-exec *)",
       "Bash(bin/daq-stack status)",
       "Bash(bin/daq-stack ensure)",
@@ -10,8 +9,7 @@
       "Bash(git -C /Users/wketchum/dunedaq/all_repos/* show *)",
       "Bash(git -C /Users/wketchum/dunedaq/all_repos/* ls-remote *)",
       "Bash(resolve-build-packages *)",
-      "Read(/Users/wketchum/dunedaq/all_repos/**)",
-      "Write(/Users/wketchum/dunedaq-container/work/.daq-jobs/broker)"
+      "Read(/Users/wketchum/dunedaq/all_repos/**)"
     ],
     "ask": [
       "Bash(bin/daq-stack restart-if-idle)",

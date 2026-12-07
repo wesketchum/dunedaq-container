@@ -87,43 +87,30 @@ Then `./shell.sh` as usual. The containers have `restart: unless-stopped`, so if
 
 ## Agent-driven workflow (Claude Code, Codex)
 
-Agents build and test through a job service that offers MCP tools: `daq_submit`, `daq_result`, `daq_log`, `daq_list`, `daq_cancel`, `daq_areas`, `daq_releases` and `daq_status`. A request is a list of steps (create a work area, clone, build, unit tests, lint, integration tests, ...). It runs in the background, under shared limits: one job per area, two in total, integtests alone.
+Agents build and test through a job service that offers MCP tools: `daq_submit`, `daq_result`, `daq_log`, `daq_list`, `daq_cancel`, `daq_areas`, `daq_releases` and `daq_status`. A request is a list of steps (create a work area, clone, build, unit tests, lint, integration tests, ...). It runs in the background, under shared limits: one job per area, two in total, integration tests alone.
 
-The service is [`mcp-jobd`](https://github.com/wesketchum/mcp-jobd) with its `dunedaq` stack pack: a separate checkout (default `~/mcp-jobd`) that runs on the host and starts each job in the container. Its settings for this stack are `mcp-jobd.conf`, which `setup.sh` writes from `mcp-jobd.conf.example`; state and logs are in `work/.mcp-jobd/`. It replaced **daq-jobd** (`jobd/`, `bin/daq-jobd`), the earlier service that ran inside the container. daq-jobd is still here and still works on its own, with its own queue in `work/.daq-jobs/`; `bin/daq-stack` counts the jobs of both before it restarts anything. Its design notes are in [`jobd/README.md`](jobd/README.md).
+The service is [`mcp-jobd`](https://github.com/wesketchum/mcp-jobd) with its `dunedaq` stack pack: a separate checkout (default `~/mcp-jobd`) that runs on your computer and starts each job in the container. Its settings for this stack are `mcp-jobd.conf`, which `setup.sh` writes from `mcp-jobd.conf.example`; its state and logs are in `work/.mcp-jobd/`. `bin/daq-stack` asks it whether jobs are running before it restarts anything.
 
-The `dunedaq` plugin registers the server and the client skill:
-- **Claude Code:** install the [dunedaq-ai-tools](https://github.com/wesketchum/dunedaq-ai-tools) plugin.
-  ```
-  /plugin marketplace add wesketchum/dunedaq-ai-tools
-  /plugin install dunedaq@dunedaq-ai-tools
-  ```
-  `/mcp` should then list `plugin:dunedaq:dunedaq-jobd`.
-- **Codex:** ai_tools' `scripts/install-codex.sh --apply` registers the same server.
+**Documentation is in the `mcp-jobd` repository, under `docs/`:** `local-containers.md` for setting this container up with the job service and using it (including leaving an agent to work unattended), `remote-hosts.md` for the shared Fermilab machines, which need no container at all, and `dunedaq.md` for every step and the `dbt-*` command behind it.
 
-From any session (e.g. one working in `~/dunedaq/all_repos`), ask it to build or test something, or use `/dunedaq:dunedaq-env-client`. Agents edit code directly in `work/<area>/sourcecode/` on the host. With no broker in between, they also keep the stack healthy themselves (`bin/daq-stack ensure`, `restart-if-idle`), as the skill describes. To watch what they are running, here and on the Fermilab hosts, use `~/mcp-jobd/bin/mcp-jobd --conf mcp-jobd.conf top`. Nothing is pushed from the container: pushes to GitHub are blocked there, and publishing is left to you.
+In short, once the stack is up (`bin/daq-stack ensure`):
 
-### On daq.fnal.gov (big integration tests)
+- **Claude Code:** install the `dunedaq` plugin; `/mcp` should then list `plugin:dunedaq:dunedaq-jobd`.
+- **Any other MCP client:** register a server with the command `~/mcp-jobd/bin/mcp-jobd --conf ~/dunedaq-container/mcp-jobd.conf mcp`.
 
-The same service runs natively on daq.fnal.gov (Alma 9, 128 CPUs), registered as `dunedaq-jobd-fnal`. It's the place for integration tests that need 30 CPUs.
-- Code travels by git. The host clones from GitHub, and its work clones accept `git push` over ssh from your machine: `clone` returns the URL, you add it as the `daqfnal` remote of your own clone, push a branch, and request `checkout` of it. A later push to the checked-out branch updates the files directly.
-- Connecting needs a valid Kerberos ticket.
+Agents edit code directly in `work/<area>/sourcecode/` on your computer, which is the same directory the container builds from, and they keep the stack healthy themselves with `bin/daq-stack ensure` and `restart-if-idle`. To watch what they run: `~/mcp-jobd/bin/mcp-jobd --conf mcp-jobd.conf top`. Jobs cannot push to GitHub; publishing is left to you.
 
-dunebuild03.fnal.gov works the same way (`dunedaq-jobd-build`, 24 CPUs). More people can log in there, and its settings work for any user as they are.
-
-On each host the service is a checkout of `mcp-jobd` and one of the config files in its `conf/dunedaq/`, used in place; nothing from this repo is needed there. Setup and use are documented in `mcp-jobd`'s `docs/` (`remote-hosts.md` for the Fermilab machines, `local-containers.md` for this container). The hourly mirror (`jobd/update_mirror.sh`) and `bin/daq-jobd remote-add` belong to daq-jobd's way of doing this and are no longer used; [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov) describes them.
+The same job service runs natively on `daq.fnal.gov` and `dunebuild03.fnal.gov`, with nothing from this repository.
 
 | Piece | Purpose |
 |---|---|
 | `AGENTS.md` | Instructions for AI agents working in this repo (`CLAUDE.md` just imports it) |
 | `mcp-jobd.conf.example` | Settings of the job service (`mcp-jobd`) for this stack; `setup.sh` writes `mcp-jobd.conf` from it |
-| `jobd/daq_jobd.py` | The earlier daq-jobd service (MCP server and request runner), kept working |
-| `bin/daq-jobd` | Starts daq-jobd: `mcp` (container), `--conf <file> mcp` (native host), `wait <id>`, `top`, `remote-add` (for its mirrors) |
-| `jobd/update_mirror.sh`, `jobd/native.conf.example`, `jobd/dunebuild03.conf`, `jobd/native_hosts` | Native hosts: hourly repo mirror, host settings, and the list of hosts |
-| `bin/daq-exec` | Run a command in the container with the DAQ env set up correctly (handles the Rosetta `SPACK_ROOT` trap) |
-| `bin/daq-job` | Job queue and locks shared with daq-jobd: one per work area, ≤2 total, integtests exclusive; state and logs in `work/.daq-jobs/` |
-| `bin/daq-stack` | `status` / `ensure` / `restart-if-idle` (refuses if jobs in either queue or interactive shells are active) |
+| `bin/daq-stack` | `status` / `ensure` / `restart-if-idle` (refuses if jobs or interactive shells are active) |
+| `bin/daq-exec` | Run one command in the container by hand with the DAQ environment set up correctly (handles the Rosetta `SPACK_ROOT` trap) |
 | `.claude/agents/daq-log-triage.md` | Read-only subagent that diagnoses failed build/test logs |
-| `.claude/skills/dunedaq-env/` | The older broker: a long-lived session (`claude --model sonnet`, then `/dunedaq-env`) that serves `PROTOCOL.md` messages. It still works and shares daq-jobd's queue, but nothing needs it any more |
+
+An earlier job service, `daq-jobd`, and a broker session before it used to live here (`jobd/`, `bin/daq-jobd`, `bin/daq-job`, `bin/daq-watch`, `.claude/skills/dunedaq-env/`). They were replaced by `mcp-jobd` and removed in December 2026; the git history has them. Logs of jobs they ran are still under `work/.daq-jobs/` if you used them.
 
 ## Integration tests and sshd
 
