@@ -32,5 +32,6 @@ RECIPE_SSH_REPOS=1
 # 2222, routed by work/.ssh/config).
 SELF_SSH_HOST=dunedaq-app
 
-# The native hosts, for `mcp-jobd top` (a path relative to this file).
-PEERS=mcp-jobd.peers
+# The Fermilab hosts' services, for `mcp-jobd top`: listed in the mcp-jobd checkout. Remove the
+# line if you do not use them.
+PEERS=/path/to/mcp-jobd/conf/dunedaq/peers

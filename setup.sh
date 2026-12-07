@@ -81,7 +81,9 @@ echo "Setup complete."
 echo "  UID=$(id -u)  GID=$(id -g)  user=$(id -un)"
 # Job-service config (mcp-jobd): the example with this checkout's paths.
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+MCP_JOBD_DIR="${MCP_JOBD_DIR:-$HOME/mcp-jobd}"   # the mcp-jobd checkout
 sed -e "s|^WORK=.*|WORK=$ROOT_DIR/work|" -e "s|^STACK_CMD=.*|STACK_CMD=$ROOT_DIR/bin/daq-stack|" \
+  -e "s|^PEERS=.*|PEERS=$MCP_JOBD_DIR/conf/dunedaq/peers|" \
   "$ROOT_DIR/mcp-jobd.conf.example" > "$ROOT_DIR/mcp-jobd.conf"
 
 echo "  .env, work/container_passwd and mcp-jobd.conf created."
