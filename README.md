@@ -77,9 +77,10 @@ Then `./shell.sh` as usual. The containers have `restart: unless-stopped`, so if
 
 | Task | Command |
 |------|---------|
-| Start stack | `podman-compose up -d` |
+| Start whatever is down, and check health | `bin/daq-stack ensure` |
+| Start stack by hand | `podman-compose up -d` |
 | Open DAQ shell | `./shell.sh` |
-| Stop stack | `podman-compose down` |
+| Stop stack (kills running jobs; check `bin/daq-stack status` shows `jobs: 0 active` first) | `podman-compose down` |
 | Recreate stack (fresh CVMFS cache) | `./restart.sh` |
 | View logs | `podman-compose logs -f` |
 | Check CVMFS health | `podman ps --format "{{.Names}}\t{{.Status}}"` |
@@ -99,7 +100,7 @@ The `dunedaq` plugin registers the server and the client skill:
   `/mcp` should then list `plugin:dunedaq:dunedaq-jobd`.
 - **Codex:** ai_tools' `scripts/install-codex.sh --apply` registers the same server.
 
-From any session (e.g. one working in `~/dunedaq/all_repos`), ask it to build or test something, or use `/dunedaq:dunedaq-env-client`. Agents edit code directly in `work/<area>/sourcecode/` on the host. With no broker in between, they also keep the stack healthy themselves (`bin/daq-stack ensure`, `restart-if-idle`), as the skill describes. To watch what they are running, here and on the Fermilab hosts (`mcp-jobd.peers`), use `~/mcp-jobd/bin/mcp-jobd --conf mcp-jobd.conf top`. Nothing is pushed from the container: pushes to GitHub are blocked there, and publishing is left to you.
+From any session (e.g. one working in `~/dunedaq/all_repos`), ask it to build or test something, or use `/dunedaq:dunedaq-env-client`. Agents edit code directly in `work/<area>/sourcecode/` on the host. With no broker in between, they also keep the stack healthy themselves (`bin/daq-stack ensure`, `restart-if-idle`), as the skill describes. To watch what they are running, here and on the Fermilab hosts, use `~/mcp-jobd/bin/mcp-jobd --conf mcp-jobd.conf top`. Nothing is pushed from the container: pushes to GitHub are blocked there, and publishing is left to you.
 
 ### On daq.fnal.gov (big integration tests)
 
@@ -109,12 +110,12 @@ The same service runs natively on daq.fnal.gov (Alma 9, 128 CPUs), registered as
 
 dunebuild03.fnal.gov works the same way (`dunedaq-jobd-build`, 24 CPUs). More people can log in there, and its settings work for any user as they are.
 
-On each host the service is a checkout of `mcp-jobd` and one config file made from its `examples/dunedaq/`; nothing from this repo is needed there. The hourly mirror (`jobd/update_mirror.sh`) and `bin/daq-jobd remote-add` belong to daq-jobd's way of doing this and are no longer used; [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov) describes them.
+On each host the service is a checkout of `mcp-jobd` and one of the config files in its `conf/dunedaq/`, used in place; nothing from this repo is needed there. Setup and use are documented in `mcp-jobd`'s `docs/` (`remote-hosts.md` for the Fermilab machines, `local-containers.md` for this container). The hourly mirror (`jobd/update_mirror.sh`) and `bin/daq-jobd remote-add` belong to daq-jobd's way of doing this and are no longer used; [`jobd/README.md`](jobd/README.md#native-hosts-daqfnalgov) describes them.
 
 | Piece | Purpose |
 |---|---|
 | `AGENTS.md` | Instructions for AI agents working in this repo (`CLAUDE.md` just imports it) |
-| `mcp-jobd.conf.example`, `mcp-jobd.peers` | Settings of the job service (`mcp-jobd`) for this stack, and the Fermilab services its `top` also shows |
+| `mcp-jobd.conf.example` | Settings of the job service (`mcp-jobd`) for this stack; `setup.sh` writes `mcp-jobd.conf` from it |
 | `jobd/daq_jobd.py` | The earlier daq-jobd service (MCP server and request runner), kept working |
 | `bin/daq-jobd` | Starts daq-jobd: `mcp` (container), `--conf <file> mcp` (native host), `wait <id>`, `top`, `remote-add` (for its mirrors) |
 | `jobd/update_mirror.sh`, `jobd/native.conf.example`, `jobd/dunebuild03.conf`, `jobd/native_hosts` | Native hosts: hourly repo mirror, host settings, and the list of hosts |
