@@ -43,6 +43,12 @@ services:
       # AAAA queries on some networks (seen at Fermilab, 2026-12-05); CVMFS then stalls on
       # every file that is not yet cached and the read ends in an Input/output error.
       CVMFS_IPV4_ONLY: "yes"
+      # Use the stratum 1 servers directly, not their openhtc.io CDN aliases (the image's
+      # default). On 2026-12-07 every openhtc.io alias failed one object of the ext-v2.3
+      # fmt-8.1.1 externals (404s, or truncated with the wrong hash), so builds that link
+      # libfmt failed with Input/output errors; cvmfs-s1fnal.opensciencegrid.org:8000 served
+      # it correctly.
+      CVMFS_USE_CDN: "no"
       
     healthcheck:
       test: ["CMD", "test", "-d", "/cvmfs/dunedaq.opensciencegrid.org"]
